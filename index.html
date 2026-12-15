@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1 cm grid ruler</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#fff;color:#000;font:12px/1.4 monospace}
+canvas{display:block;cursor:crosshair;touch-action:none}
+.box{position:fixed;background:#fff;border:1px solid #000;padding:4px 6px}
+#i{left:8px;bottom:8px;pointer-events:none;max-width:calc(100% - 40px)}
+#t{right:8px;top:8px;cursor:pointer;user-select:none}
+#p{right:8px;top:36px;display:none;width:270px;max-width:calc(100% - 30px)}
+#p.open{display:block}
+#p label{display:block;margin:6px 0 2px}
+#p select,#p input,button{box-sizing:border-box;font:inherit;border:1px solid #000;background:#fff;color:#000;padding:3px;border-radius:0}
+#p select,#p input{width:100%}
+#p button{width:100%;margin-top:6px;cursor:pointer}
+#p small{display:block;margin-top:6px}
+#cb{left:50%;bottom:44px;transform:translateX(-50%);display:none;white-space:nowrap}
+#cb button{width:auto;padding:4px 8px;margin:0 1px;cursor:pointer}
+</style>
+<canvas id="c"></canvas>
+<div id="i" class="box"></div>
+<div id="t" class="box">Settings</div>
+<div id="p" class="box">
+  <label for="os">Device type</label>
+  <select id="os"></select>
+  <label for="sz">Screen</label>
+  <select id="sz"></select>
+  <label for="dg">Diagonal (inch, nominal)</label>
+  <input id="dg" type="number" min="3" max="100" step="0.1">
+  <small id="rd"></small>
+  <button id="bc">Fine-tune with a credit card</button>
+  <button id="br">Reset fine-tune</button>
+  <small>Keep browser zoom at 100% (Ctrl/Cmd+0). OS scaling and resolution are handled automatically. Diagonals are the maker's nominal size (about +-1-2%).</small>
+</div>
+<div id="cb" class="box">
+  <button data-d="-1">-1</button><button data-d="-0.1">-0.1</button><button data-d="0.1">+0.1</button><button data-d="1">+1</button>
+  <button id="cs">Save</button><button id="cx">Cancel</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const c = $('c'), x = c.getContext('2d'), info = $('i'), panel = $('p');
+const DEF = 96 / 2.54;               // CSS px per cm, spec default (NOT physical)
+const CARD_W = 8.56, CARD_H = 5.398; // ISO/IEC 7810 ID-1 card, cm
+
+// [label, nominal diagonal in inch]. Dell entry verified on dell.com/CDW; others = marketing sizes.
+const PRE = {
+  'Windows / Linux': [
+    ['Dell Pro 14 PC14250 (P193G), 14.0"', 14], ['Laptop 13.3"', 13.3], ['Laptop 14"', 14], ['Laptop 15.6"', 15.6],
+    ['Laptop 16"', 16], ['Laptop 17.3"', 17.3], ['Monitor 21.5"', 21.5], ['Monitor 23.8"', 23.8],
+    ['Monitor 24"', 24], ['Monitor 27"', 27], ['Monitor 32"', 32]],
+  'macOS': [
+    ['MacBook Air 13.3"', 13.3], ['MacBook Air 13.6"', 13.6], ['MacBook Air 15.3"', 15.3], ['MacBook Pro 13.3"', 13.3],
+    ['MacBook Pro 14.2"', 14.2], ['MacBook Pro 16.2"', 16.2], ['iMac 24" (23.5 viewable)', 23.5],
+    ['Studio Display 27"', 27], ['Monitor 24"', 24], ['Monitor 27"', 27], ['Monitor 32"', 32]],
+  'Mobile': [
+    ['Phone 5.5"', 5.5], ['Phone 6.1"', 6.1], ['Phone 6.3"', 6.3], ['Phone 6.5"', 6.5], ['Phone 6.7"', 6.7], ['Phone 6.9"', 6.9],
+    ['Tablet 8"', 8], ['Tablet 10.1"', 10.1], ['Tablet 10.9"', 10.9], ['Tablet 11"', 11], ['Tablet 12.9"', 12.9], ['Tablet 13"', 13]]
+};
+function guessOS() {
+  const u = navigator.userAgent, p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  if (/Android|iPhone|iPad|iPod/.test(u) || (/Mac/.test(p) && navigator.maxTouchPoints > 1)) return 'Mobile';
+  return /Mac/.test(p) ? 'macOS' : 'Windows / Linux';
+}
+
+// S.k = fine-tune factor from card calibration (relative, so it survives scaling changes)
+let S = { os: guessOS(), name: '', diag: 0, k: 1 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('cmgrid') || '{}')); } catch (e) {}
+try { // shareable preset: #os=macOS&d=14.2  (os: Windows / Linux | macOS | Mobile)
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (PRE[h.get('os')]) S.os = h.get('os');
+  if (+h.get('d') > 0) { S.diag = +h.get('d'); S.name = 'Custom'; S.k = 1; }
+} catch (e) {}
+if (!PRE[S.os]) S.os = guessOS();
+const saveS = () => { try { localStorage.setItem('cmgrid', JSON.stringify(S)); } catch (e) {} };
+
+let a = { x: 0, y: 0 }, m = null, cal = false, pc = DEF;
+const dpr = () => devicePixelRatio || 1;
+// CSS px per cm = screen diagonal in CSS px / physical diagonal in cm (screen.* is already OS-scaling aware)
+const base = () => S.diag > 0 ? Math.hypot(screen.width, screen.height) / (S.diag * 2.54) : DEF;
+const pxcm = () => cal ? pc : base() * S.k;
+
+function build() {
+  $('os').innerHTML = Object.keys(PRE).map(o => '<option' + (o === S.os ? ' selected' : '') + '>' + o + '</option>').join('');
+  const idx = PRE[S.os].findIndex(p => p[0] === S.name);
+  $('sz').innerHTML = '<option value=""' + (!S.diag ? ' selected' : '') + '>Select...</option>' +
+    PRE[S.os].map((p, i) => '<option value="' + i + '"' + (i === idx ? ' selected' : '') + '>' + p[0] + '</option>').join('') +
+    '<option value="c"' + (S.diag && idx < 0 ? ' selected' : '') + '>Custom</option>';
+  $('dg').value = S.diag || '';
+}
+$('t').onclick = () => panel.classList.toggle('open');
+$('os').onchange = () => { S.os = $('os').value; S.name = ''; S.diag = 0; S.k = 1; saveS(); build(); draw(); };
+$('sz').onchange = () => {
+  const v = $('sz').value;
+  if (v === '') { S.name = ''; S.diag = 0; }
+  else if (v === 'c') S.name = 'Custom';
+  else { const p = PRE[S.os][+v]; S.name = p[0]; S.diag = p[1]; }
+  S.k = 1; saveS(); build(); draw();
+};
+$('dg').oninput = () => { S.diag = parseFloat($('dg').value) || 0; S.name = 'Custom'; S.k = 1; saveS(); $('sz').value = S.diag ? 'c' : ''; draw(); };
+$('br').onclick = () => { S.k = 1; saveS(); draw(); };
+$('bc').onclick = () => startCal();
+
+function startCal() { pc = pxcm(); cal = true; panel.classList.remove('open'); $('cb').style.display = 'block'; draw(); }
+function endCal(ok) { if (ok) { S.k = pc / base(); saveS(); } cal = false; $('cb').style.display = 'none'; draw(); }
+const adj = d => { pc = Math.max(10, pc + d); draw(); };
+$('cb').addEventListener('click', e => { const d = e.target.dataset.d; if (d) adj(+d); });
+$('cs').onclick = () => endCal(true);
+$('cx').onclick = () => endCal(false);
+
+function draw() {
+  const d = dpr(), w = innerWidth, h = innerHeight, s = pxcm();
+  if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
+  x.setTransform(d, 0, 0, d, 0, 0);
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+  x.strokeStyle = '#000'; x.lineWidth = 1 / d; // 1 device pixel
+  x.beginPath();
+  for (let i = 0; i * s <= w; i++) { const p = Math.round(i * s * d) / d + .5 / d; x.moveTo(p, 0); x.lineTo(p, h); }
+  for (let i = 0; i * s <= h; i++) { const p = Math.round(i * s * d) / d + .5 / d; x.moveTo(0, p); x.lineTo(w, p); }
+  x.stroke();
+
+  if (cal) {
+    const cw = CARD_W * s, ch = CARD_H * s, cx = (w - cw) / 2, cy = (h - ch) / 2;
+    x.fillStyle = 'rgba(255,255,255,.85)'; x.fillRect(cx, cy, cw, ch);
+    x.strokeStyle = '#f00'; x.lineWidth = 2; x.strokeRect(cx, cy, cw, ch);
+    x.fillStyle = '#000'; x.font = '13px monospace'; x.textAlign = 'center';
+    x.fillText('Match this box to a real credit card (85.6 mm wide).', w / 2, cy + ch / 2 - 8, cw - 8);
+    x.fillText('Arrows / wheel / buttons. Enter = save, Esc = cancel.', w / 2, cy + ch / 2 + 10, cw - 8);
+    x.textAlign = 'start';
+  } else if (m) {
+    x.strokeStyle = '#f00'; x.fillStyle = '#f00'; x.lineWidth = 1.5;
+    x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(m.x, m.y); x.stroke();
+    for (const p of [a, m]) { x.beginPath(); x.arc(p.x, p.y, 3, 0, 7); x.fill(); }
+    const dx = (m.x - a.x) / s, dy = (m.y - a.y) / s, L = Math.hypot(dx, dy);
+    const t = L.toFixed(2) + ' cm  (dx ' + Math.abs(dx).toFixed(2) + ', dy ' + Math.abs(dy).toFixed(2) + ')';
+    x.font = '13px monospace';
+    const tw = x.measureText(t).width + 8, tx = Math.max(2, Math.min(m.x + 12, w - tw - 2)), ty = Math.min(m.y + 12, h - 24);
+    x.fillStyle = '#fff'; x.fillRect(tx, ty, tw, 18);
+    x.strokeStyle = '#f00'; x.lineWidth = 1; x.strokeRect(tx, ty, tw, 18);
+    x.fillStyle = '#f00'; x.fillText(t, tx + 4, ty + 13);
+  }
+  info.textContent = '1 cm = ' + s.toFixed(2) + ' CSS px | ' +
+    (S.diag ? (S.k !== 1 ? 'fine-tuned' : (S.name || 'custom') + ' ' + S.diag + '"') : 'NOT SET: open Settings, pick screen') + ' | click = set start';
+  $('rd').textContent = 'Detected: ' + screen.width + 'x' + screen.height + ' CSS px, devicePixelRatio ' + d;
+}
+
+addEventListener('resize', draw);
+c.addEventListener('pointermove', e => { m = { x: e.clientX, y: e.clientY }; draw(); });
+c.addEventListener('pointerdown', e => { if (!cal) { a = { x: e.clientX, y: e.clientY }; m = { ...a }; panel.classList.remove('open'); draw(); } });
+c.addEventListener('wheel', e => { if (cal) { e.preventDefault(); adj((e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 1 : .1)); } }, { passive: false });
+addEventListener('keydown', e => {
+  const k = e.key;
+  if (!cal) { if ((k === 'c' || k === 'C') && !/INPUT|SELECT/.test(e.target.tagName)) startCal(); return; }
+  const st = e.shiftKey ? 1 : .1;
+  if (k === 'ArrowRight' || k === 'ArrowUp') adj(st);
+  else if (k === 'ArrowLeft' || k === 'ArrowDown') adj(-st);
+  else if (k === 'Enter') endCal(true);
+  else if (k === 'Escape') endCal(false);
+  else return;
+  e.preventDefault();
+});
+build();
+if (!S.diag) panel.classList.add('open');
+draw();
+</script>
