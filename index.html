@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Online Ruler: Actual-Size cm, mm, inch Grid</title>
@@ -44,6 +45,8 @@ canvas{display:block;cursor:none;touch-action:none}
 #cb{left:50%;bottom:44px;transform:translateX(-50%);display:none;white-space:nowrap}
 #cb button{width:auto;padding:4px 8px;margin:0 1px;cursor:pointer}
 </style>
+</head>
+<body>
 <canvas id="c" role="img" aria-label="Actual-size measuring grid. Click to start measuring."></canvas>
 <main class="sr">
   <h1>Online Ruler: Actual-Size 1 cm Grid in cm, mm and inch</h1>
@@ -252,3 +255,5 @@ build();
 if (!S.diag) panel.classList.add('open');
 draw();
 </script>
+</body>
+</html>
