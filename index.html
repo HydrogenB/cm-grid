@@ -127,11 +127,15 @@ function draw() {
   if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
   x.setTransform(d, 0, 0, d, 0, 0);
   x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
-  x.strokeStyle = '#000'; x.lineWidth = 1 / d; // 1 device pixel
-  x.beginPath();
-  for (let i = 0; i * s <= w; i++) { const p = Math.round(i * s * d) / d + .5 / d; x.moveTo(p, 0); x.lineTo(p, h); }
-  for (let i = 0; i * s <= h; i++) { const p = Math.round(i * s * d) / d + .5 / d; x.moveTo(0, p); x.lineTo(w, p); }
-  x.stroke();
+  // grid follows the unit: cm = 1 cm lines, in = 1 inch lines, mm = 1 mm lines (grey) + every 10 mm (black)
+  const g = s * (S.u === 'in' ? 2.54 : S.u === 'mm' ? .1 : 1), every = S.u === 'mm' ? 10 : 1;
+  x.lineWidth = 1 / d;
+  for (const major of every > 1 ? [false, true] : [true]) {
+    x.strokeStyle = major ? '#000' : '#bbb'; x.beginPath();
+    for (let i = 0; i * g <= w; i++) if ((i % every === 0) === major) { const p = Math.round(i * g * d) / d + .5 / d; x.moveTo(p, 0); x.lineTo(p, h); }
+    for (let i = 0; i * g <= h; i++) if ((i % every === 0) === major) { const p = Math.round(i * g * d) / d + .5 / d; x.moveTo(0, p); x.lineTo(w, p); }
+    x.stroke();
+  }
 
   if (cal) {
     const cw = CARD_W * s, ch = CARD_H * s, cx = (w - cw) / 2, cy = (h - ch) / 2;
