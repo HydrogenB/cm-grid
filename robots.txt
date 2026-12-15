@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hydrogenb.github.io/cm-grid/sitemap.xml

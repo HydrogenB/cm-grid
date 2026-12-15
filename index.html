@@ -2,9 +2,29 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>1 cm grid ruler</title>
+<title>Online Ruler: Actual-Size cm, mm, inch Grid</title>
+<meta name="description" content="Free online ruler with an actual-size 1 cm grid. Pick your screen size, switch cm, mm or inch, and measure with a red crosshair. No install needed.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://hydrogenb.github.io/cm-grid/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="cm-grid">
+<meta property="og:title" content="Online Ruler: Actual-Size cm, mm, inch Grid">
+<meta property="og:description" content="Free online ruler with an actual-size 1 cm grid. Pick your screen size, switch cm, mm or inch, and measure with a red crosshair. No install needed.">
+<meta property="og:url" content="https://hydrogenb.github.io/cm-grid/">
+<meta property="og:image" content="https://hydrogenb.github.io/cm-grid/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Black 1 cm grid with a red measuring box">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Online Ruler: Actual-Size cm, mm, inch Grid">
+<meta name="twitter:description" content="Free online ruler with an actual-size 1 cm grid. Pick your screen size, switch cm, mm or inch, and measure with a red crosshair. No install needed.">
+<meta name="twitter:image" content="https://hydrogenb.github.io/cm-grid/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Online Ruler: Actual-Size cm, mm, inch Grid","url":"https://hydrogenb.github.io/cm-grid/","description":"Free online ruler with an actual-size 1 cm grid. Pick your screen size, switch cm, mm or inch, and measure with a red crosshair. No install needed.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (Windows, macOS, Linux, Android, iOS)","browserRequirements":"Requires JavaScript","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"HydrogenB","url":"https://github.com/HydrogenB"},"inLanguage":"en"}</script>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#fff;color:#000;font:12px/1.4 monospace}
+/* visually hidden, still readable by search engines and screen readers */
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 canvas{display:block;cursor:none;touch-action:none}
 .box{position:fixed;background:#fff;border:1px solid #000;padding:4px 6px}
 #i{left:8px;bottom:8px;pointer-events:none;max-width:calc(100% - 250px)}
@@ -23,7 +43,28 @@ canvas{display:block;cursor:none;touch-action:none}
 #cb{left:50%;bottom:44px;transform:translateX(-50%);display:none;white-space:nowrap}
 #cb button{width:auto;padding:4px 8px;margin:0 1px;cursor:pointer}
 </style>
-<canvas id="c"></canvas>
+<canvas id="c" role="img" aria-label="Actual-size measuring grid. Click to start measuring."></canvas>
+<main class="sr">
+  <h1>Online Ruler: Actual-Size 1 cm Grid in cm, mm and inch</h1>
+  <p>Free on-screen ruler. It draws a grid at real size on your laptop, monitor, phone or tablet. Choose your screen size once, pick centimetres, millimetres or inches, then click to measure width, height and diagonal with a red crosshair.</p>
+  <h2>How to measure with this screen ruler</h2>
+  <ol>
+    <li>Open Settings and choose your device type and screen size in inches.</li>
+    <li>Set browser zoom to 100% (Ctrl+0, or Cmd+0 on Mac).</li>
+    <li>Click on the grid to set a start point, move the pointer, and read the width, height and diagonal.</li>
+    <li>Press U to switch between cm, mm and inch. Click again to clear.</li>
+  </ol>
+  <h2>Frequently asked questions</h2>
+  <h3>How accurate is an online ruler?</h3>
+  <p>It depends on the screen size you pick. Makers' stated sizes can be off by about 1-2%. For better accuracy, use the credit card adjustment: a standard ID-1 card is 85.6 mm wide.</p>
+  <h3>Why do I have to choose my screen size?</h3>
+  <p>A web page cannot read the physical size of your screen. Browsers treat 1 cm as a fixed number of pixels, which is usually not a real centimetre.</p>
+  <h3>Does it work on phones and tablets?</h3>
+  <p>Yes. Choose Mobile, pick the closest screen size, and touch the screen to measure.</p>
+  <h3>Does it need to be installed?</h3>
+  <p>No. It is a single web page that runs in the browser, and your settings stay on your device.</p>
+</main>
+<noscript>This online ruler needs JavaScript to draw the grid.</noscript>
 <div id="i" class="box"></div>
 <div id="w" class="box"></div>
 <div id="t" class="box">Settings</div>
